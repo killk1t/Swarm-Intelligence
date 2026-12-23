@@ -38,3 +38,28 @@ def evaluate(population: np.ndarray, profits: np.ndarray, weights: np.ndarray,
     total_overload = overloads.sum(axis=-1) 
 
     return solution_profit - penalty_coef * total_overload
+
+
+def repair(population: np.ndarray, profits: np.ndarray, weights: np.ndarray,
+           capacities: np.ndarray) -> np.ndarray:
+    """Убирает худшие предметы, пока решение не поместится, потом добавляет лучшие."""
+    repaired = population.copy()
+    loads = repaired @ weights.T
+
+    limit_shares = (weights.T / capacities).sum(axis=1)
+    utility = profits / limit_shares
+    worst_to_best = np.argsort(utility)
+
+    for item in worst_to_best:
+        is_too_heavy = np.any(loads > capacities, axis=1)
+        is_removed = (repaired[:, item] == 1) & is_too_heavy
+        repaired[is_removed, item] = 0
+        loads[is_removed] -= weights[:, item]
+
+    for item in worst_to_best[::-1]:
+        has_room = np.all(loads + weights[:, item] <= capacities, axis=1)
+        is_added = (repaired[:, item] == 0) & has_room
+        repaired[is_added, item] = 1
+        loads[is_added] += weights[:, item]
+
+    return repaired
