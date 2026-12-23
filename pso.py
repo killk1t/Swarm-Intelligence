@@ -1,7 +1,7 @@
 import numpy as np
 
 from ga import measure_diversity
-from mkp import evaluate
+from mkp import evaluate, repair
 
 
 def update_velocities(positions: np.ndarray, velocities: np.ndarray, personal_bests: np.ndarray,
@@ -27,9 +27,13 @@ def update_positions(velocities: np.ndarray, rng: np.random.Generator) -> np.nda
 
 def run_pso(profits: np.ndarray, weights: np.ndarray, capacities: np.ndarray,
             n_particles: int = 50, n_iterations: int = 1000, inertia_weight: float = 1.0,
-            cognitive_coef: float = 2.0, social_coef: float = 2.0, max_velocity: float = 4.0,
-            penalty_coef: float = 100, seed: int = 0) -> dict:
-    """Бинарный PSO. Возвращает такой же словарь, как run_ga."""
+            cognitive_start: float = 2.0, cognitive_end: float = 2.0,
+            social_start: float = 2.0, social_end: float = 2.0, max_velocity: float = 4.0,
+            penalty_coef: float = 100, use_repair: bool = False, seed: int = 0) -> dict:
+    """
+    Бинарный PSO. Без дополнительных настроек это классический вариант.
+    Возвращает такой же словарь, как run_ga.
+    """
     rng = np.random.default_rng(seed)
     n_items = len(profits)
 
@@ -40,7 +44,10 @@ def run_pso(profits: np.ndarray, weights: np.ndarray, capacities: np.ndarray,
     n_evaluations = 0
     history = {"evaluations": [], "best": [], "median": [], "diversity": []}
 
-    for _ in range(n_iterations):
+    for iteration in range(n_iterations):
+        if use_repair:
+            positions = repair(positions, profits, weights, capacities)
+
         scores = evaluate(positions, profits, weights, capacities, penalty_coef)
         n_evaluations += n_particles
 
@@ -56,6 +63,10 @@ def run_pso(profits: np.ndarray, weights: np.ndarray, capacities: np.ndarray,
         history["best"].append(best_score)
         history["median"].append(np.median(scores))
         history["diversity"].append(measure_diversity(positions))
+
+        progress = iteration / n_iterations
+        cognitive_coef = cognitive_start + (cognitive_end - cognitive_start) * progress
+        social_coef = social_start + (social_end - social_start) * progress
 
         velocities = update_velocities(positions, velocities, personal_bests, global_best,
                                        inertia_weight, cognitive_coef, social_coef,
